@@ -1,64 +1,25 @@
-﻿using Tomlet;
-using Tomlet.Attributes;
-using Tomlet.Models;
+﻿using CommandLine;
 
 namespace Hypernex.Networking.Server;
 
 public class ServerConfig
 {
-    public static ServerConfig LoadedConfig { get; private set; } = new ();
+    public static ServerConfig LoadedConfig { get; private set; } = Parser.Default.ParseArguments<ServerConfig>(Environment.GetCommandLineArgs()).Value;
 
-    [TomlProperty("ServerDomain")]
-    [TomlPrecedingComment("The server domain to connect to")]
-    public string ServerDomain { get; set; } = String.Empty;
-    [TomlProperty("IsServerHTTP")]
-    [TomlPrecedingComment("Defines if the Server is HTTP")]
-    public bool IsServerHTTP { get; set; }
-    [TomlProperty("IsServerWS")]
-    [TomlPrecedingComment("Defines if the Server is WS")]
-    public string APIVersion { get; set; } = "v1";
-    [TomlProperty("GameServerToken")]
-    [TomlPrecedingComment("GameServer Token; leave Empty if one isn't needed")]
-    public string GameServerToken { get; set; } = String.Empty;
-    [TomlProperty("LocalIp")]
-    [TomlPrecedingComment("The Local IP Address for servers to run on")]
+    [Option('d', "domain", Required = true, HelpText = "The domain of the API server")]
+    public string ServerDomain { get; set; }
+    [Option('i', "id", Required = true, HelpText = "The GameServerId this instance will identify as")]
+    public string GameServerId { get; set; }
+    [Option('t', "token", Required = true, HelpText = "The Token used to authenticate the instance")]
+    public string GameServerToken { get; set; }
+    [Option('p', "port", Required = true, HelpText = "The port the instance will run on")]
+    public int Port { get; set; }
+    [Option('a', "ip", Required = false, HelpText = "The local IP address to broadcast on")]
     public string LocalIp { get; set; } = "0.0.0.0";
-    [TomlProperty("GlobalIp")]
-    [TomlPrecedingComment("The IP to be shared to the Socket Server")]
-    public string GlobalIp { get; set; } = String.Empty;
-    [TomlProperty("BeginPortRange")]
-    [TomlPrecedingComment("Beginning Port Range for GameServer's Instances")]
-    public int BeginPortRange { get; set; } = 10000;
-    [TomlProperty("EndPortRange")]
-    [TomlPrecedingComment("Ending Port Range for GameServer's Instances")]
-    public int EndPortRange { get; set; } = 10100;
-    [TomlProperty("UseMultithreading")]
-    [TomlPrecedingComment("Have Instances use multiple Threads (recommended on)")]
+    [Option('m', "multithread", Required = false, HelpText = "Whether or not to use multiple threads")]
     public bool UseMultithreading { get; set; } = true;
-    [TomlProperty("ThreadUpdate")]
-    [TomlPrecedingComment("Time for threads to update (in ms)")]
+    [Option('s', "sleep", Required = false, HelpText = "How long to sleep the thread for each loop")]
     public int ThreadUpdate { get; set; } = 10;
-    [TomlProperty("UseIPV6")]
-    [TomlPrecedingComment("Allow IPs from IPV6 to connect")]
+    [Option('v', "ipv6", Required = false, HelpText = "Enable IPV6 support")]
     public bool UseIPV6 { get; set; }
-
-    public static bool LoadConfig(string fileLocation = "serverconfig.cfg")
-    {
-        if (File.Exists(fileLocation))
-        {
-            string fileData = File.ReadAllText(fileLocation);
-            if (!string.IsNullOrEmpty(fileLocation))
-                LoadedConfig = TomletMain.To<ServerConfig>(fileData);
-            return true;
-        }
-        SaveConfig(fileLocation);
-        return false;
-    }
-
-    public static void SaveConfig(string fileLocation = "serverconfig.cfg")
-    {
-        TomlDocument tomlDocument = TomletMain.DocumentFrom(typeof(ServerConfig), LoadedConfig);
-        string s = tomlDocument.SerializedValue;
-        File.AppendAllText(fileLocation, s);
-    }
 }

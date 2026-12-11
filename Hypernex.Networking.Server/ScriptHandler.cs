@@ -16,7 +16,6 @@ public class ScriptHandler : IDisposable
 {
     internal static readonly List<ScriptHandler> Instances = new();
     
-    internal HypernexSocketServer Server;
     internal HypernexInstance Instance;
     internal readonly ScriptEvents Events;
     internal readonly Queue<Action> AwaitingTasks = new();
@@ -66,10 +65,9 @@ public class ScriptHandler : IDisposable
     
     private Dictionary<NexboxScript, IInterpreter> RunningScripts = new();
 
-    internal ScriptHandler(HypernexSocketServer socketServer, HypernexInstance instance)
+    internal ScriptHandler(HypernexInstance instance)
     {
         Events = new ScriptEvents(this);
-        Server = socketServer;
         Instance = instance;
         Instance.OnClientConnect += Events.OnUserJoin;
         Instance.OnMessage += (userId, meta, channel) =>

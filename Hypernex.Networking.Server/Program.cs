@@ -7,7 +7,6 @@ using HypernexSharp;
 using Nexport;
 
 HypernexObject hypernexObject;
-HypernexSocketServer hypernexSocketServer;
 bool end = false;
 
 ServerLogger logger = new ServerLogger();
@@ -15,17 +14,6 @@ logger.SetLogger();
 
 logger.Log("Hypernex GameServer");
 logger.Log("-------------------");
-
-logger.Log("Loading Config...");
-if (!ServerConfig.LoadConfig())
-{
-    logger.Warn("Config has not been set!");
-    logger.Warn("Set the config values to your needs at serverconfig.cfg, then run the program again");
-    logger.Log("Exiting in 5 seconds...");
-    Thread.Sleep(5000);
-    return;
-}
-logger.Log("Loaded Config!");
 
 logger.Log("Initializing Dependencies...");
 if (!Directory.Exists("ytdlp"))
@@ -36,8 +24,72 @@ if (!Directory.Exists("ytdlp"))
 Streaming.ytdlp.YoutubeDLPath = Path.Combine("ytdlp", YoutubeDLSharp.Utils.YtDlpBinaryName);
 logger.Log("Initialized Dependencies!");
 
-logger.Log("Registering Events...");
-HypernexSocketServer.OnInstance += instance =>
+logger.Log("Starting Instance...");
+hypernexObject = new HypernexObject(new HypernexSettings
+{
+    TargetDomain = ServerConfig.LoadedConfig.ServerDomain,
+    IsHTTP = true,
+    APIVersion = "v2"
+});
+// TODO: Get InstanceMeta
+// TODO: Replace HypernexObject with new
+HypernexInstance instance = new HypernexInstance(null, null,
+    new ServerSettings(ServerConfig.LoadedConfig.LocalIp, ServerConfig.LoadedConfig.Port, true,
+        ServerConfig.LoadedConfig.UseMultithreading, ServerConfig.LoadedConfig.ThreadUpdate,
+        ServerConfig.LoadedConfig.UseIPV6), null,
+    c =>
+    {
+        foreach (NexboxScript script in c.Item2)
+        {
+            ScriptHandler s = new ScriptHandler(c.Item1);
+            s.LoadAndExecuteScript(script, ServerConfig.LoadedConfig.UseMultithreading);
+        }
+    }, i =>
+    {
+        foreach (ScriptHandler scriptHandler in new List<ScriptHandler>(ScriptHandler.Instances))
+        {
+            if (scriptHandler.Compare(i))
+                scriptHandler.Dispose();
+        }
+        // TODO: send destroy message
+    });
+instance.StartServer();
+Console.ForegroundColor = ConsoleColor.Green;
+Console.WriteLine($"Server started and listening on {ServerConfig.LoadedConfig.LocalIp}:{ServerConfig.LoadedConfig.Port}");
+while (true)
+{
+    Thread.Yield();
+    if (HandleCommand(Console.ReadLine() ?? String.Empty))
+        break;
+}
+Console.ForegroundColor = ConsoleColor.DarkCyan;
+Console.WriteLine("Goodbye!");
+Environment.Exit(0);
+
+const string COMMANDS = "instances - Gets a list of all open instances\n" +
+                        "exit - Safely shuts down the server and all instances\n" +
+                        "help - Shows a list of all commands";
+
+bool HandleCommand(string input)
+{
+    string[] s = input.Split(" ");
+    if(s.Length <= 0)
+        return false;
+    switch (s[0].ToLower())
+    {
+        case "exit":
+            end = true;
+            break;
+        case "help":
+            logger.Log(COMMANDS);
+            break;
+    }
+    if(!end)
+        return false;
+    return true;
+}
+
+void OnInstance(HypernexInstance instance)
 {
     instance.OnMessage += (id, meta, channel) =>
     {
@@ -62,78 +114,4 @@ HypernexSocketServer.OnInstance += instance =>
     };
     instance.OnClientDisconnect +=
         userid => MessageHandler.ObjectHandler.RemovePlayerFromWorldObjects(instance, userid);
-};
-logger.Log("Registered Events!");
-
-logger.Log("Creating Connection to Master Server...");
-hypernexObject = new HypernexObject(new HypernexSettings
-{
-    TargetDomain = ServerConfig.LoadedConfig.ServerDomain,
-    IsHTTP = ServerConfig.LoadedConfig.IsServerHTTP,
-    APIVersion = ServerConfig.LoadedConfig.APIVersion
-});
-hypernexSocketServer = new HypernexSocketServer(hypernexObject, ServerConfig.LoadedConfig.GlobalIp, scripts =>
-    {
-        foreach (NexboxScript nexboxScript in scripts.Item3)
-        {
-            ScriptHandler s = new ScriptHandler(scripts.Item1, scripts.Item2);
-            s.LoadAndExecuteScript(nexboxScript, ServerConfig.LoadedConfig.UseMultithreading);
-        }
-    },
-    ServerConfig.LoadedConfig.GameServerToken, ServerConfig.LoadedConfig.LocalIp, 
-    ServerConfig.LoadedConfig.BeginPortRange, ServerConfig.LoadedConfig.EndPortRange, 
-    ServerConfig.LoadedConfig.UseMultithreading, 
-    ServerConfig.LoadedConfig.ThreadUpdate, 
-    ServerConfig.LoadedConfig.UseIPV6, () =>
-    {
-        logger.Log("Connected to Master Server!");
-        Console.ForegroundColor = ConsoleColor.Green;
-        Console.WriteLine("Ready!");
-        logger.Log("Input help for a list of commands");
-    }, instance =>
-    {
-        Logger.CurrentLogger.Log("Closed Instance " + instance.InstanceId);
-        foreach (ScriptHandler scriptHandler in new List<ScriptHandler>(ScriptHandler.Instances))
-        {
-            if (scriptHandler.Compare(instance))
-                scriptHandler.Dispose();
-        }
-        MessageHandler.ObjectHandler.RemoveInstanceFromWorldObjects(instance);
-    });
-while (true)
-{
-    Thread.Yield();
-    if (HandleCommand(Console.ReadLine() ?? String.Empty))
-        break;
-}
-hypernexObject.CloseGameServerSocket();
-Console.ForegroundColor = ConsoleColor.DarkCyan;
-Console.WriteLine("Goodbye!");
-Environment.Exit(0);
-
-const string COMMANDS = "instances - Gets a list of all open instances\n" +
-                        "exit - Safely shuts down the server and all instances\n" +
-                        "help - Shows a list of all commands";
-
-bool HandleCommand(string input)
-{
-    string[] s = input.Split(" ");
-    if(s.Length <= 0)
-        return false;
-    switch (s[0].ToLower())
-    {
-        case "instances":
-            foreach (HypernexInstance hypernexInstance in hypernexSocketServer.Instances)
-                Console.WriteLine(hypernexInstance);
-            break;
-        case "exit":
-            end = true;
-            break;
-        case "help":
-            logger.Log(COMMANDS);
-            break;
-    }
-    if(!end)
-        return false;
-    return true;
 }

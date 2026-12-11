@@ -8,9 +8,9 @@
     </PropertyGroup>
 
     <ItemGroup>
-      <PackageReference Include="Jint" Version="3.1.1" />
+      <PackageReference Include="CommandLineParser" Version="2.9.1" />
+      <PackageReference Include="Jint" Version="4.18.2" />
       <PackageReference Include="MoonSharp" Version="2.0.0" />
-      <PackageReference Include="Samboy063.Tomlet" Version="5.1.2" />
       <PackageReference Include="WebSocketSharp" Version="1.0.3-rc11" />
       <PackageReference Include="YoutubeDLSharp" Version="1.1.2" />
     </ItemGroup>

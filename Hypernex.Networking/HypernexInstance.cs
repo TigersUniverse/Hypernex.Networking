@@ -26,7 +26,6 @@ public class HypernexInstance
     public string WorldOwnerId => _worldMeta?.OwnerId ?? String.Empty;
     public string InstanceCreatorId => _instanceMeta?.InstanceCreatorId;
     public string[] Moderators => new List<string>(moderators).ToArray();
-    public HypernexSocketServer SocketServer => _hypernexSocketServer;
 
     public string HostId
     {
@@ -45,7 +44,7 @@ public class HypernexInstance
     internal List<string> BannedUsers = new();
     internal List<string> SocketConnectedUsers = new();
 
-    private HypernexSocketServer _hypernexSocketServer;
+    private HypernexObject _hypernexObject;
     private Server _server;
     private Dictionary<ClientIdentifier, JoinAuth> AuthedUsers = new();
     private WorldMeta _worldMeta;
@@ -97,38 +96,14 @@ public class HypernexInstance
 
     private void ForceGetAllScripts(List<string> scriptsToGet, List<NexboxScript> scriptsReceived, Action<List<NexboxScript>> OnDone)
     {
-        Uri u = new Uri(scriptsToGet.ElementAt(0));
-        string p = u.AbsolutePath;
-        if (p.Last() == '/')
-            p = p.Remove(p.Length - 1);
-        string f = p.Split('/').Last();
-        _hypernexSocketServer.GameServerSocket.GetServerScript((fileName, stream) =>
-        {
-            if (stream != Stream.Null)
-            {
-                using (StreamReader reader = new StreamReader(stream))
-                {
-                    string script = reader.ReadToEnd();
-                    NexboxScript nexboxScript = new NexboxScript(GetLanguageFromFileName(fileName), script)
-                        {Name = Path.GetFileNameWithoutExtension(fileName)};
-                    scriptsReceived.Add(nexboxScript);
-                    scriptsToGet.RemoveAt(0);
-                    loadedScripts++;
-                    if (scriptsToGet.Count <= 0)
-                        OnDone.Invoke(scriptsReceived);
-                    else
-                        ForceGetAllScripts(scriptsToGet, scriptsReceived, OnDone);
-                }
-            }
-            else
-                ForceGetAllScripts(scriptsToGet, scriptsReceived, OnDone);
-        }, _worldMeta.OwnerId, f);
+        // TODO: Get all Server Scripts
     }
 
-    public HypernexInstance(HypernexSocketServer hypernexSocketServer, InstanceMeta instanceMeta,
+    public HypernexInstance(InstanceMeta instanceMeta, HypernexObject hypernexObject,
         ServerSettings Settings, Action<HypernexInstance> initializedWorld,
         Action<(HypernexInstance,List<NexboxScript>)> scriptHandler, Action<HypernexInstance> OnStop = null)
     {
+        _hypernexObject = hypernexObject;
         ServerSettings settings = GetServerSettings(Settings);
         switch (instanceMeta.InstanceProtocol)
         {
@@ -149,8 +124,7 @@ public class HypernexInstance
         RegisterEvents();
         _serverSettings = settings;
         _instanceMeta = instanceMeta;
-        _hypernexSocketServer = hypernexSocketServer;
-        ForceGetWorldMeta(instanceMeta.WorldId, hypernexSocketServer._hypernexObject, worldMeta =>
+        ForceGetWorldMeta(instanceMeta.WorldId, hypernexObject, worldMeta =>
         {
             _worldMeta = worldMeta;
             Builds targetBuild = null;
@@ -271,8 +245,7 @@ public class HypernexInstance
                 if (!keyValuePair.Key.Compare(identifier)) continue;
                 userid = keyValuePair.Value.UserId;
                 AuthedUsers.Remove(keyValuePair.Key);
-                _hypernexSocketServer.GameServerSocket.KickUser(_instanceMeta.InstanceId,
-                    keyValuePair.Value.UserId);
+                KickUserRaw(keyValuePair.Value.UserId);
             }
             if (!string.IsNullOrEmpty(userid))
             {
@@ -411,10 +384,14 @@ public class HypernexInstance
         ValidTokens.Clear();
         onStop?.Invoke(this);
         _server?.Stop();
-        _hypernexSocketServer.RemoveInstance(this);
+        // TODO: Remove Instance
         joinTimer?.Stop();
         joinTimer?.Dispose();
-        _hypernexSocketServer.GameServerSocket.RemoveInstance(_instanceMeta.InstanceId);
+    }
+
+    private void KickUserRaw(string userId)
+    {
+        // TODO: Remove user from database
     }
 
     public void KickUser(ClientIdentifier client, byte[] optionalMessage = null)
@@ -422,25 +399,31 @@ public class HypernexInstance
         string uid = GetUserIdFromClientIdentifier(client);
         if (string.IsNullOrEmpty(uid))
             return;
-        _hypernexSocketServer.GameServerSocket.KickUser(_instanceMeta.InstanceId, uid);
+        KickUserRaw(uid);
         _server.KickClient(client, optionalMessage);
     }
 
     public void BanUser(string userid, ClientIdentifier client, byte[] optionalMessage = null)
     {
-        _hypernexSocketServer.GameServerSocket.BanUser(_instanceMeta.InstanceId, userid);
+        // TODO: Ban user from database
         if(client != null)
             _server.KickClient(client, optionalMessage);
     }
 
-    public void UnbanUser(string userid) =>
-        _hypernexSocketServer.GameServerSocket.UnbanUser(_instanceMeta.InstanceId, userid);
+    public void UnbanUser(string userid)
+    {
+        // TODO: Unban user from database
+    }
 
-    public void AddModerator(string userid) =>
-        _hypernexSocketServer.GameServerSocket.AddModerator(_instanceMeta.InstanceId, userid);
-    
-    public void RemoveModerator(string userid) =>
-        _hypernexSocketServer.GameServerSocket.RemoveModerator(_instanceMeta.InstanceId, userid);
+    public void AddModerator(string userid)
+    {
+        // TODO: Add user as moderator (database)
+    }
+
+    public void RemoveModerator(string userid)
+    {
+        // TODO: Remove user from moderators (database)
+    }
 
     public void SendMessageToClient(ClientIdentifier identifier, byte[] message,
         MessageChannel messageChannel = MessageChannel.Reliable) =>

@@ -71,7 +71,7 @@ public static class MessageHandler
             {
                 ServerConsoleExecute serverConsoleExecute =
                     (ServerConsoleExecute) Convert.ChangeType(msgMeta.Data, typeof(ServerConsoleExecute));
-                ScriptHandler scriptHandler = new ScriptHandler(instance.SocketServer, instance);
+                ScriptHandler scriptHandler = new ScriptHandler(instance);
                 scriptHandler.LoadAndExecuteScript(
                     new NexboxScript(serverConsoleExecute.Language, serverConsoleExecute.ScriptText)
                         {Name = "console"});
